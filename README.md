@@ -1,6 +1,8 @@
-# Claude Code 状态栏显示（中文版）
+# AI Statusline
 
-把 Claude Code 默认状态栏替换成中文化版本，整合 [`ccusage`](https://github.com/ryoppippi/ccusage) 的成本数据，并补充官方 statusline JSON 里的额度字段（5h 窗口剩余、周窗口剩余、各自的重置时间）。
+跨 AI 工具的状态栏聚合器。当前 MVP 先支持 Claude Code：把 Claude Code 默认状态栏替换成中文化版本，整合 [`ccusage`](https://github.com/ryoppippi/ccusage) 的成本数据，并补充官方 statusline JSON 里的额度字段（5h 窗口剩余、周窗口剩余、各自的重置时间）。
+
+后续目标是把 Claude Code、Codex、ChatGPT / OpenAI API、OpenRouter 等来源统一成同一种状态栏输出：模型、上下文、额度、成本、速率和当前会话信息。
 
 显示效果：
 
@@ -25,10 +27,10 @@
 
 ```bash
 # 1. 把仓库 clone 到 ~/.claude/skills/ 目录下
-git clone https://github.com/qicui-netizen/claude-code-statusline.git ~/.claude/skills/claude-code-statusline
+git clone https://github.com/qicui-netizen/ai-statusline.git ~/.claude/skills/ai-statusline
 
 # 2. 一键安装（会自动备份并修改 ~/.claude/settings.json）
-bash ~/.claude/skills/claude-code-statusline/install.sh
+bash ~/.claude/skills/ai-statusline/install.sh
 ```
 
 `install.sh` 会：
@@ -45,7 +47,7 @@ bash ~/.claude/skills/claude-code-statusline/install.sh
 
 ```bash
 # 把脚本放到任意位置
-curl -fsSL https://raw.githubusercontent.com/qicui-netizen/claude-code-statusline/main/statusline.sh \
+curl -fsSL https://raw.githubusercontent.com/qicui-netizen/ai-statusline/main/statusline.sh \
   -o ~/.claude/statusline-zh.sh
 chmod +x ~/.claude/statusline-zh.sh
 ```
@@ -65,10 +67,10 @@ chmod +x ~/.claude/statusline-zh.sh
 ## 卸载
 
 ```bash
-bash ~/.claude/skills/claude-code-statusline/uninstall.sh
+bash ~/.claude/skills/ai-statusline/uninstall.sh
 ```
 
-只移除 `~/.claude/settings.json` 中的 `statusLine` 字段，**不删除 skill 目录**。要彻底删干净再加一句 `rm -rf ~/.claude/skills/claude-code-statusline`。
+只移除 `~/.claude/settings.json` 中的 `statusLine` 字段，**不删除 skill 目录**。要彻底删干净再加一句 `rm -rf ~/.claude/skills/ai-statusline`。
 
 ## 依赖
 
@@ -97,13 +99,25 @@ out=""
 每次刷新时，Claude Code 传给脚本的原始 JSON 会被保存到 `/tmp/claude-statusline-input.json`，方便你核对字段名是否变化。手动跑一次：
 
 ```bash
-cat /tmp/claude-statusline-input.json | bash ~/.claude/skills/claude-code-statusline/statusline.sh
+cat /tmp/claude-statusline-input.json | bash ~/.claude/skills/ai-statusline/statusline.sh
+```
+
+## 迁移说明
+
+这个仓库从 [`claude-code-statusline`](https://github.com/qicui-netizen/claude-code-statusline) 迁移而来。原仓库会保留为 Claude Code 专用版备份；本仓库作为通用版继续演进。
+
+当前阶段不拆分功能代码，先保证 Claude Code 状态栏能力完整迁移。后续会逐步拆成：
+
+```text
+adapters/    # Claude Code / Codex / OpenAI API 等数据来源
+renderers/   # compact-zh / compact-en / json 等输出格式
+installers/  # Claude Code、shell、tmux 等安装入口
 ```
 
 ## 文件结构
 
 ```
-claude-code-statusline/
+ai-statusline/
 ├── SKILL.md         # 给 Claude Code agent 看的触发说明
 ├── README.md        # 本文件（给人看的项目说明）
 ├── LICENSE          # MIT

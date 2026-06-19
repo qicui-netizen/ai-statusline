@@ -1,14 +1,14 @@
 ---
-name: claude-code-statusline
-description: Claude Code 状态栏显示 — 中文化 ccusage 输出，附加 5h/周额度剩余与重置时间，自动控制长度避免被截断。包含一键安装/卸载脚本。
+name: ai-statusline
+description: AI 状态栏聚合器；当前适配 Claude Code，中文化 ccusage 输出，附加 5h/周额度剩余与重置时间，自动控制长度避免被截断。包含一键安装/卸载脚本。
 version: 1.0.0
 authors:
-  - mac
+  - qicui-netizen
 ---
 
 ## 概述
 
-把 Claude Code 默认状态栏替换成中文化版本，整合 `ccusage` 的成本数据，并补充官方 statusline JSON 里的额度字段：
+AI Statusline 是一个跨 AI 工具的状态栏聚合器。当前版本先把 Claude Code 默认状态栏替换成中文化版本，整合 `ccusage` 的成本数据，并补充官方 statusline JSON 里的额度字段：
 
 ```
 ⚡ 5h剩98% →19:10 | 📅 周剩100% →6/15 19:00 | 🤖 Opus 4.7 | 💰 本次 $0.06 / 今日 $15.45 / 当前段 $3.89 | 🔥 $6.80/小时 | 🧠 813 (0%)
@@ -31,11 +31,12 @@ authors:
 3. **想看额度剩余 / 重置时间在状态栏里**
 4. **想修改状态栏字段、调整顺序、增减 emoji**
 5. **在新机器上重新部署同款状态栏**
+6. **想把状态栏能力扩展到 Codex、ChatGPT、OpenAI API 或其它 LLM 工具**
 
 ## 安装
 
 ```bash
-bash ~/.claude/skills/claude-code-statusline/install.sh
+bash ~/.claude/skills/ai-statusline/install.sh
 ```
 
 脚本会：
@@ -49,7 +50,7 @@ bash ~/.claude/skills/claude-code-statusline/install.sh
 ## 卸载
 
 ```bash
-bash ~/.claude/skills/claude-code-statusline/uninstall.sh
+bash ~/.claude/skills/ai-statusline/uninstall.sh
 ```
 
 只移除 `settings.json` 中的 `statusLine` 字段，**不删除 skill 目录**。
@@ -57,12 +58,23 @@ bash ~/.claude/skills/claude-code-statusline/uninstall.sh
 ## 文件结构
 
 ```
-claude-code-statusline/
+ai-statusline/
 ├── SKILL.md           # 本文件
 ├── statusline.sh      # 状态栏脚本本体（被 Claude Code 周期性调用）
 ├── install.sh         # 安装：备份 settings.json + 写入 statusLine 配置
 └── uninstall.sh       # 卸载：从 settings.json 中移除 statusLine 字段
 ```
+
+## 演进方向
+
+当前仓库从 `claude-code-statusline` 迁移而来，原仓库保留为 Claude Code 专用版备份。本仓库会继续演进为通用版，计划拆出：
+
+- `adapters/claude-code`：解析 Claude Code statusline JSON
+- `adapters/ccusage`：读取成本、燃烧速率、上下文 token
+- `adapters/codex`：读取 Codex 会话和工作区状态
+- `adapters/openai-api`：读取 OpenAI API / ChatGPT 相关用量
+- `renderers/compact-zh`：中文单行状态栏
+- `renderers/json`：机器可读输出
 
 ## 依赖
 
