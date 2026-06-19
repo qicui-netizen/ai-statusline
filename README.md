@@ -32,7 +32,7 @@ bash ~/.claude/skills/claude-code-statusline/install.sh
 ```
 
 `install.sh` 会：
-1. 检查依赖（`jq` / `bun`），缺失时提示
+1. 检查依赖（`jq` 必需；`bunx` 或 `npx` 二选一），缺失时提示
 2. 备份现有 `~/.claude/settings.json` 为 `settings.json.bak-<时间戳>`
 3. 用 `jq` **合并**写入 `statusLine` 字段，不会覆盖你的其它已有设置
 4. 把 `command` 指向 skill 内的 `statusline.sh`（用 `$BASH_SOURCE` 推断绝对路径，因此目录可放在任何位置）
@@ -76,7 +76,7 @@ bash ~/.claude/skills/claude-code-statusline/uninstall.sh
 | --- | --- | --- |
 | macOS | 必需 | 脚本使用了 BSD 风格的 `date -j -r`；Linux 需要把它改成 GNU 的 `date -d @epoch` |
 | [`jq`](https://stedolan.github.io/jq/) | 必需 | 解析官方 statusline JSON；缺失会导致 5h/周字段无法获取 |
-| [`bun`](https://bun.sh/) / `bunx` | 必需 | 用于运行 `ccusage`；缺失则成本字段为空 |
+| `bunx` 或 `npx` | 必需（二选一） | 用于运行 `ccusage`；脚本优先 `bunx`，没装 [`bun`](https://bun.sh/) 时自动回退到 `npx`（Node.js 自带）。两者都没有则成本字段为空 |
 | Claude Code Pro / Max 订阅 | 推荐 | 官方 JSON 只在订阅用户中下发 `rate_limits` 字段；否则脚本会回退到"基于时间窗口剩余比例"的估算 |
 
 ## 自定义字段

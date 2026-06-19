@@ -25,14 +25,17 @@ fi
 chmod +x "$STATUSLINE_PATH"
 
 # === 2) 检查依赖 ===
+# jq 必需；运行 ccusage 需要 bunx 或 npx 之一（脚本会自动探测，bun 非必需）
 missing=()
-command -v jq    >/dev/null 2>&1 || missing+=("jq")
-command -v bunx  >/dev/null 2>&1 || command -v bun >/dev/null 2>&1 || missing+=("bun (含 bunx)")
+command -v jq >/dev/null 2>&1 || missing+=("jq")
+command -v bunx >/dev/null 2>&1 || command -v npx >/dev/null 2>&1 \
+  || missing+=("bunx 或 npx（二选一，用于运行 ccusage）")
 
 if (( ${#missing[@]} > 0 )); then
   echo "⚠️  缺少依赖：${missing[*]}"
-  echo "    macOS 推荐： brew install jq && brew install oven-sh/bun/bun"
-  echo "    依赖缺失时状态栏会以降级模式运行（部分字段为空）。"
+  echo "    macOS 推荐： brew install jq && brew install node   # node 自带 npx"
+  echo "    （也可用 bun： brew install oven-sh/bun/bun）"
+  echo "    依赖缺失时状态栏会以降级模式运行（成本字段为空）。"
   echo "    继续安装？[y/N] "
   read -r ans
   [[ "$ans" =~ ^[Yy]$ ]] || { echo "已取消"; exit 1; }

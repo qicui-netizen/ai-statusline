@@ -12,8 +12,17 @@ input=$(cat)
 # 调试用：保留最近一次官方 JSON 输入，方便核对实际字段名
 printf '%s' "$input" >| /tmp/claude-statusline-input.json 2>/dev/null
 
+# 选择运行 ccusage 的方式：优先 bunx，没装 bun 时回退到 npx
+if command -v bunx >/dev/null 2>&1; then
+  ccusage() { bunx ccusage "$@"; }
+elif command -v npx >/dev/null 2>&1; then
+  ccusage() { npx -y ccusage "$@"; }
+else
+  ccusage() { return 127; }
+fi
+
 # === 1) ccusage 原始输出（成本、$/小时 等）===
-raw=$(printf '%s' "$input" | bunx ccusage statusline "$@" 2>/dev/null)
+raw=$(printf '%s' "$input" | ccusage statusline "$@" 2>/dev/null)
 
 # === 2) 解析官方 JSON 字段 ===
 have_jq=0
@@ -94,7 +103,7 @@ if [[ -n "$five_used" && "$five_used" != "null" ]]; then
   fi
 else
   # fallback: 5 小时段时间剩余比例（原逻辑）
-  block_json=$(bunx ccusage blocks --active --json 2>/dev/null)
+  block_json=$(ccusage blocks --active --json 2>/dev/null)
   if [[ -n "$block_json" ]]; then
     endIso=$(printf '%s' "$block_json"   | jq -r '.blocks[0].endTime   // empty' 2>/dev/null)
     startIso=$(printf '%s' "$block_json" | jq -r '.blocks[0].startTime // empty' 2>/dev/null)
