@@ -55,8 +55,19 @@
 
 | 参数 | 取值 | 默认 |
 | --- | --- | --- |
-| `--source` | `claude-code`（后续 `codex` / `openai-api`） | `claude-code` |
+| `--source` | `claude-code` / `codex`（后续 `openai-api`） | `claude-code` |
 | `--format` | `compact-zh` / `compact-en` / `json` | `compact-zh` |
+
+来源能力差异（「有啥显示啥」）：
+
+```
+claude-code: ⚡ 5h剩96% | 📅 周剩98% | 🤖 Opus 4.8 | 💰 今日$15.62 | 🔥 $6.21/小时 | 🧠 116,527 (12%)
+codex:       ⚡ 5h剩41% | 📅 周剩91% | 🤖 gpt-5.5            (额度版；成本/上下文待 token 稳定后再加)
+```
+
+> **Codex 来源**无需 stdin，适配器自行读取 `~/.codex/sessions/**/*.jsonl` 里最近一次
+> `token_count` 事件的 `rate_limits` 快照（`primary`=5h、`secondary`=周）。快照是上次
+> API 调用时的点照；若 `resets_at` 已过期，会判定窗口已重置 → 余量按 100% 并把重置时间滚到下一边界。
 
 调试用 `--format json` 看标准化数据;最近一次输入保存在 `/tmp/ai-statusline-input.json`。
 
@@ -89,7 +100,8 @@ ai-statusline/
 ├── lib/common.sh              # 公共函数(ccusage 运行器探测 / 日期 / 取整)
 ├── adapters/
 │   ├── claude-code.sh         # 官方 JSON → model + quota(额度,带时间窗口降级)
-│   └── ccusage.sh             # ccusage 文本 → usage(成本/燃烧速率/上下文)
+│   ├── ccusage.sh             # ccusage 文本 → usage(成本/燃烧速率/上下文)
+│   └── codex.sh               # ~/.codex 会话 rate_limits → model + quota(5h/周余量)
 ├── renderers/
 │   ├── compact-zh.sh          # 单行中文(与 v0.1.0 输出对齐)
 │   ├── compact-en.sh          # 单行英文
@@ -112,9 +124,9 @@ ai-statusline/
 ## 路线图
 
 - `v0.1.0` — Claude Code 专用版冻结点(旧仓库)
-- `v0.2.0` — **ai-statusline MVP**:三层框架,Claude Code 等价迁移(本仓库当前)
-- `v0.3.0` — 加 Codex 基础状态(模型 / 项目 / 分支 / 会话时长)
-- `v0.4.0` — 加 OpenAI API / ChatGPT API 成本
+- `v0.2.0` — **ai-statusline MVP**:三层框架,Claude Code 等价迁移
+- `v0.3.0` — **Codex adapter**(当前):5h / 周额度 + 模型;成本待 token 稳定后再加
+- `v0.4.0` — Codex 成本 / 上下文;OpenAI API 成本(`--source openai-api`)
 - `v1.0.0` — 插件机制 + 多平台文档稳定
 
 ## License

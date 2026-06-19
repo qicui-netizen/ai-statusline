@@ -37,25 +37,34 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-input=$(cat)
-
-# 调试: 保留最近一次输入，便于核对字段
-printf '%s' "$input" >| /tmp/ai-statusline-input.json 2>/dev/null
-
-run_adapter() {  # $1=adapter 名;  stdin=原始输入
+run_adapter() {  # $1=adapter 名;  stdin=原始输入（按需）
   local a="$AISL_ROOT/adapters/$1.sh"
   [[ -f "$a" ]] || return 1
   bash "$a" ${passthru[@]+"${passthru[@]}"}   # 兼容 bash 3.2 空数组 + set -u
 }
 
+# stdin 按需懒读：只有需要它的来源才读，避免无管道来源（如 codex）阻塞
+read_stdin() {
+  local input; input=$(cat)
+  [[ -n "$input" ]] && printf '%s' "$input" >| /tmp/ai-statusline-input.json 2>/dev/null
+  printf '%s' "$input"
+}
+
 # --- 采集: 按 source 决定跑哪些 adapter，合并成一个标准化 JSON ---
 case "$source" in
   claude-code)
+    input=$(read_stdin)
     quota_json=$(printf '%s' "$input" | run_adapter claude-code)
     usage_json=$(printf '%s' "$input" | run_adapter ccusage)
     ;;
+  codex)
+    # Codex 自行读取 ~/.codex 会话文件，不读 stdin（成本暂未接，usage 留空）
+    quota_json=$(run_adapter codex </dev/null)
+    usage_json='{}'
+    ;;
   *)
     # 未知 source: 当作单一同名 adapter 试跑
+    input=$(read_stdin)
     quota_json=$(printf '%s' "$input" | run_adapter "$source")
     usage_json='{}'
     ;;

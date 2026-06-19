@@ -32,8 +32,10 @@ authors:
 <官方 statusline JSON> | bin/ai-statusline --source claude-code --format compact-zh
 ```
 
-- `--source`:`claude-code`(默认)。后续扩展 `codex` / `openai-api`。
+- `--source`:`claude-code`(默认) / `codex`。后续扩展 `openai-api`。
 - `--format`:`compact-zh`(默认) / `compact-en` / `json`。
+
+`codex` 来源无需 stdin,自读 `~/.codex/sessions` 最新 `rate_limits` 快照,当前只出 5h/周额度 + 模型(token 不稳,成本后续再加);快照过期会按窗口滚动、余量记 100%。
 
 安装到 Claude Code:`bash installers/claude-code.sh [--format ...]`(备份并写入 settings.json)。
 卸载:`bash installers/uninstall.sh`。
@@ -53,4 +55,4 @@ authors:
 
 ## 路线图
 
-`v0.2.0`(当前)三层框架 + Claude Code 等价迁移 → `v0.3.0` Codex → `v0.4.0` OpenAI/ChatGPT API 成本 → `v1.0.0` 插件机制。
+`v0.2.0` 三层框架 + Claude Code 等价迁移 → `v0.3.0`(当前)Codex adapter(5h/周额度 + 模型) → `v0.4.0` Codex 成本/上下文 + OpenAI API 成本 → `v1.0.0` 插件机制。
