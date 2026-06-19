@@ -92,6 +92,42 @@ bash installers/claude-code.sh --format compact-en
 
 卸载:`bash installers/uninstall.sh`(只移除 `statusLine` 字段)。
 
+## 安装(Codex)
+
+> Codex **没有**自带 statusline 钩子(不像 Claude Code 的 `settings.json → statusLine`),
+> 也没有 statusline 子命令——经二进制核验确认。所以 Codex 的额度**只能由外部状态栏消费**,
+> 不能注入进 Codex 自身。适配器单次约 40ms,无 Codex/无会话时也优雅返回空,可放心高频刷新。
+
+### 方式一:tmux 一键写入(推荐)
+
+```bash
+bash installers/codex-tmux.sh                          # 写入 status-right，中文，30s 刷新
+bash installers/codex-tmux.sh --format compact-en --position left --interval 15
+bash installers/codex-tmux.sh --remove                 # 卸载
+```
+
+会备份 `~/.tmux.conf` 并幂等写入一个托管块(重复运行只替换、不重复追加):
+
+```tmux
+# >>> ai-statusline (codex) >>>
+set -g status-right "#(/path/to/ai-statusline/bin/ai-statusline --source codex --format compact-zh </dev/null)"
+set -g status-interval 30
+# <<< ai-statusline (codex) <<<
+```
+
+### 方式二:其它外部状态栏
+
+```zsh
+# shell 提示符(~/.zshrc 里在 PROMPT 中调用)
+codex_quota() { ~/.claude/skills/ai-statusline/bin/ai-statusline --source codex --format compact-zh </dev/null; }
+
+# sketchybar / 菜单栏 / 自定义:用 --format json 自行解析
+~/.claude/skills/ai-statusline/bin/ai-statusline --source codex --format json </dev/null
+```
+
+> 这印证了本项目的核心设计:**采集层能统一,但「装到哪」每个平台不同**——
+> Claude Code 是注入式(`installers/claude-code.sh`),Codex 只能是外部消费(`installers/codex-tmux.sh` 等)。
+
 ## 目录结构
 
 ```
@@ -107,8 +143,9 @@ ai-statusline/
 │   ├── compact-en.sh          # 单行英文
 │   └── json.sh                # 直出标准化 JSON
 ├── installers/
-│   ├── claude-code.sh         # 写入 settings.json
-│   └── uninstall.sh
+│   ├── claude-code.sh         # 注入式: 写入 ~/.claude/settings.json
+│   ├── codex-tmux.sh          # 外部式: 幂等写入 ~/.tmux.conf 的 status-right(支持 --remove)
+│   └── uninstall.sh           # 移除 Claude Code 的 statusLine
 └── README.md / SKILL.md / LICENSE
 ```
 

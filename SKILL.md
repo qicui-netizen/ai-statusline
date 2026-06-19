@@ -37,8 +37,9 @@ authors:
 
 `codex` 来源无需 stdin,自读 `~/.codex/sessions` 最新 `rate_limits` 快照,当前只出 5h/周额度 + 模型(token 不稳,成本后续再加);快照过期会按窗口滚动、余量记 100%。
 
-安装到 Claude Code:`bash installers/claude-code.sh [--format ...]`(备份并写入 settings.json)。
-卸载:`bash installers/uninstall.sh`。
+安装(注入式,Claude Code 有 statusLine 钩子):`bash installers/claude-code.sh [--format ...]` → 写入 settings.json;卸载 `bash installers/uninstall.sh`。
+
+安装(外部式,Codex 无 statusline 钩子,只能由外部状态栏消费):`bash installers/codex-tmux.sh [--format ... --position right|left --interval N]` → 幂等写入 `~/.tmux.conf`;卸载 `bash installers/codex-tmux.sh --remove`。其它状态栏(shell 提示符 / sketchybar)直接调 `ai-statusline --source codex --format json </dev/null`。
 
 ## 扩展指南(给后续迭代)
 
