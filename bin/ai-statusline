@@ -1,0 +1,77 @@
+#!/bin/bash
+# ai-statusline —— 跨 AI 工具的状态栏聚合器
+#
+#   采集层(adapters) -> 标准化 JSON -> 渲染层(renderers)
+#
+# 用法:
+#   <statusline-json> | ai-statusline --source claude-code --format compact-zh
+#
+# 参数:
+#   --source <name>   采集来源: claude-code (默认) | ...（后续扩展 codex / openai-api）
+#   --format <name>   渲染格式: compact-zh (默认) | compact-en | json
+#   -h, --help        显示帮助
+#
+# 设计: 主程序只负责"调度 + 合并 JSON"，不含任何平台/显示细节。
+set -uo pipefail
+
+# 解析自身绝对路径 -> 项目根（兼容软链接放置）
+SELF="${BASH_SOURCE[0]}"
+while [[ -h "$SELF" ]]; do
+  DIR=$(cd -P "$(dirname "$SELF")" && pwd)
+  SELF=$(readlink "$SELF"); [[ "$SELF" != /* ]] && SELF="$DIR/$SELF"
+done
+export AISL_ROOT="$(cd -P "$(dirname "$SELF")/.." && pwd)"
+
+source="claude-code"
+format="compact-zh"
+passthru=()
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --source) source="$2"; shift 2 ;;
+    --format) format="$2"; shift 2 ;;
+    -h|--help)
+      sed -n '2,20p' "$SELF" | sed 's/^# \{0,1\}//'
+      exit 0 ;;
+    *) passthru+=("$1"); shift ;;  # 其余参数透传给 ccusage
+  esac
+done
+
+input=$(cat)
+
+# 调试: 保留最近一次输入，便于核对字段
+printf '%s' "$input" >| /tmp/ai-statusline-input.json 2>/dev/null
+
+run_adapter() {  # $1=adapter 名;  stdin=原始输入
+  local a="$AISL_ROOT/adapters/$1.sh"
+  [[ -f "$a" ]] || return 1
+  bash "$a" ${passthru[@]+"${passthru[@]}"}   # 兼容 bash 3.2 空数组 + set -u
+}
+
+# --- 采集: 按 source 决定跑哪些 adapter，合并成一个标准化 JSON ---
+case "$source" in
+  claude-code)
+    quota_json=$(printf '%s' "$input" | run_adapter claude-code)
+    usage_json=$(printf '%s' "$input" | run_adapter ccusage)
+    ;;
+  *)
+    # 未知 source: 当作单一同名 adapter 试跑
+    quota_json=$(printf '%s' "$input" | run_adapter "$source")
+    usage_json='{}'
+    ;;
+esac
+
+[[ -z "$quota_json" ]] && quota_json='{}'
+[[ -z "$usage_json" ]] && usage_json='{}'
+
+# 深合并两个片段（后者补充 usage 等字段）
+merged=$(printf '%s\n%s' "$quota_json" "$usage_json" | jq -s '.[0] * .[1]' 2>/dev/null)
+[[ -z "$merged" ]] && merged="$quota_json"
+
+# --- 渲染 ---
+renderer="$AISL_ROOT/renderers/$format.sh"
+if [[ -f "$renderer" ]]; then
+  printf '%s' "$merged" | bash "$renderer"
+else
+  printf '%s' "$merged" | bash "$AISL_ROOT/renderers/compact-zh.sh"
+fi

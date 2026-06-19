@@ -1,0 +1,122 @@
+# ai-statusline
+
+跨 AI 编程工具与大模型服务的**状态栏聚合器**:把模型、上下文、额度、费用、燃烧速率、会话信息统一压缩成一行可读状态栏。
+
+由 [`claude-code-statusline`](https://github.com/qicui-netizen/claude-code-statusline)（Claude Code 中文状态栏，已冻结为 `v0.1.0`）演进而来,抽象成「**采集层 Adapter → 标准化数据层 → 渲染层 Renderer**」三层小框架。Claude Code 是第一个 adapter,后续逐步加 Codex / OpenAI API 等。
+
+```
+⚡ 5h剩96% →14:40 | 📅 周剩98% →6/25 20:00 | 🤖 Opus 4.8 | 💰 本次 $2.61 / 今日 $11.18 / 当前段 $5.94 | 🔥 $1.52/小时 | 🧠 74,455 (7%)
+```
+
+## 设计:三层
+
+```
+原始输入 ──► adapters/<source>.sh ──► 标准化 JSON ──► renderers/<format>.sh ──► 状态栏文本
+            (各平台一个)          (统一结构)        (各形态一个)
+```
+
+- **采集层 `adapters/`** — 每个来源一个适配器,把平台数据转成统一 JSON。不关心怎么显示。
+- **标准化数据层** — 统一结构(见下),渲染层只读它,不关心来源是 Claude 还是 Codex。
+- **渲染层 `renderers/`** — 决定怎么显示:中文短行 / 英文短行 / JSON / (未来) tmux、menu bar 等。
+- **「有啥显示啥」** — 不假设每个平台都能提供同样字段;缺失的段自动跳过。
+
+### 标准化数据结构
+
+```json
+{
+  "source": "claude-code",
+  "model": "Opus 4.8",
+  "quota": {
+    "short_mode": "quota",
+    "short_remaining_percent": 96,
+    "short_reset": "14:40",
+    "long_mode": "quota",
+    "long_remaining_percent": 98,
+    "long_reset": "6/25 20:00"
+  },
+  "usage": {
+    "session_cost": 2.61,
+    "today_cost": 11.18,
+    "block_cost": 5.94,
+    "burn_rate_hour": 1.52,
+    "context_tokens": 74455,
+    "context_percent": 7
+  }
+}
+```
+
+`*_mode` 取 `quota`(官方额度) / `time`(按时间窗口估算的降级) / `none`。
+
+## 用法
+
+```bash
+<官方 statusline JSON> | ai-statusline --source claude-code --format compact-zh
+```
+
+| 参数 | 取值 | 默认 |
+| --- | --- | --- |
+| `--source` | `claude-code`（后续 `codex` / `openai-api`） | `claude-code` |
+| `--format` | `compact-zh` / `compact-en` / `json` | `compact-zh` |
+
+调试用 `--format json` 看标准化数据;最近一次输入保存在 `/tmp/ai-statusline-input.json`。
+
+## 安装(Claude Code)
+
+```bash
+bash installers/claude-code.sh                 # 默认中文
+bash installers/claude-code.sh --format compact-en
+```
+
+会备份 `~/.claude/settings.json` 并写入:
+
+```json
+{
+  "statusLine": {
+    "type": "command",
+    "command": "/path/to/ai-statusline/bin/ai-statusline --source claude-code --format compact-zh",
+    "refreshInterval": 5
+  }
+}
+```
+
+卸载:`bash installers/uninstall.sh`(只移除 `statusLine` 字段)。
+
+## 目录结构
+
+```
+ai-statusline/
+├── bin/ai-statusline          # 调度: 解析参数 → 跑 adapter 合并 JSON → 交给 renderer
+├── lib/common.sh              # 公共函数(ccusage 运行器探测 / 日期 / 取整)
+├── adapters/
+│   ├── claude-code.sh         # 官方 JSON → model + quota(额度,带时间窗口降级)
+│   └── ccusage.sh             # ccusage 文本 → usage(成本/燃烧速率/上下文)
+├── renderers/
+│   ├── compact-zh.sh          # 单行中文(与 v0.1.0 输出对齐)
+│   ├── compact-en.sh          # 单行英文
+│   └── json.sh                # 直出标准化 JSON
+├── installers/
+│   ├── claude-code.sh         # 写入 settings.json
+│   └── uninstall.sh
+└── README.md / SKILL.md / LICENSE
+```
+
+## 依赖
+
+| 依赖 | 必需 | 说明 |
+| --- | --- | --- |
+| macOS | 是 | 用了 BSD `date -j -r`;Linux 需改 GNU `date -d @epoch` |
+| `jq` | 是 | 解析官方 JSON / 构造标准化 JSON |
+| `bunx` 或 `npx` | 二选一 | 运行 `ccusage`;优先 bunx,没装 bun 自动回退 npx;都没有则成本字段为空 |
+| Claude Code Pro/Max | 推荐 | 官方才下发 `rate_limits`;否则额度回退为"时间窗口剩余比例"估算 |
+
+## 路线图
+
+- `v0.1.0` — Claude Code 专用版冻结点(旧仓库)
+- `v0.2.0` — **ai-statusline MVP**:三层框架,Claude Code 等价迁移(本仓库当前)
+- `v0.3.0` — 加 Codex 基础状态(模型 / 项目 / 分支 / 会话时长)
+- `v0.4.0` — 加 OpenAI API / ChatGPT API 成本
+- `v1.0.0` — 插件机制 + 多平台文档稳定
+
+## License
+
+[MIT](./LICENSE)
