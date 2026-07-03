@@ -55,15 +55,25 @@
 
 | 参数 | 取值 | 默认 |
 | --- | --- | --- |
-| `--source` | `claude-code` / `codex`（后续 `openai-api`） | `claude-code` |
+| `--source` | `claude-code` / `claude-code-live` / `codex`（后续 `openai-api`） | `claude-code` |
 | `--format` | `compact-zh` / `compact-en` / `json` | `compact-zh` |
 
 来源能力差异（「有啥显示啥」）：
 
 ```
-claude-code: ⚡ 5h剩96% | 📅 周剩98% | 🤖 Opus 4.8 | 💰 今日$15.62 | 🔥 $6.21/小时 | 🧠 116,527 (12%)
-codex:       ⚡ 5h剩41% | 📅 周剩91% | 🤖 gpt-5.5            (额度版；成本/上下文待 token 稳定后再加)
+claude-code:      ⚡ 5h剩96% | 📅 周剩98% | 🤖 Opus 4.8 | 💰 今日$15.62 | 🔥 $6.21/小时 | 🧠 116,527 (12%)
+claude-code-live: 同上,但无需 stdin(供 VS Code 扩展等外部轮询;缓存过期时额度降级为 ⏰ 时间估算)
+codex:            ⚡ 5h剩41% | 📅 周剩91% | 🤖 gpt-5.5      (额度版；成本/上下文待 token 稳定后再加)
 ```
+
+> **claude-code-live 来源**为无 stdin 场景设计——VS Code 扩展面板等 SDK 会话不会触发
+> statusLine 钩子,拿不到官方 JSON。它自行重建输入:额度读终端会话写下的
+> `/tmp/ai-statusline-input.json` 缓存(超龄/窗口已重置则按时间估算降级;缓存超过
+> `AISL_LIVE_FRESH_AGE`(默认 120s)时输出附 `quota.stale_seconds`,渲染端加 ≈ 标记),
+> 会话定位按 `~/.claude/projects` 最新 transcript,成本/上下文由 ccusage 本地计算,然后
+> 内部复用 `claude-code` + `ccusage` 两个 adapter。缓存与当前会话一致时输出与终端状态栏
+> 逐字节相同。时间估算用到的 `ccusage blocks` 全量扫描较重,结果按区块端点 memoize
+> (`AISL_BLOCKS_CACHE` / `AISL_BLOCKS_CACHE_TTL`,默认 600s),轮询命中仅 ~16ms。
 
 > **Codex 来源**无需 stdin，适配器自行读取 `~/.codex/sessions/**/*.jsonl` 里最近一次
 > `token_count` 事件的 `rate_limits` 快照（`primary`=5h、`secondary`=周）。快照是上次
@@ -128,6 +138,23 @@ codex_quota() { ~/.claude/skills/ai-statusline/bin/ai-statusline --source codex 
 > 这印证了本项目的核心设计:**采集层能统一,但「装到哪」每个平台不同**——
 > Claude Code 是注入式(`installers/claude-code.sh`),Codex 只能是外部消费(`installers/codex-tmux.sh` 等)。
 
+## 安装(VS Code 扩展渲染端)
+
+> Claude Code 的 **VS Code 扩展面板不执行也不渲染 statusLine**(官方
+> anthropics/claude-code#63135 等长期未排期;本地对 2.1.198 扩展二进制取证确认),
+> 且 VS Code 不允许第三方注入别家扩展的 webview。所以面板场景走外部消费:
+> 一个零依赖的 companion 扩展把状态栏渲染到 **VS Code 底部状态栏**,面板/终端会话通吃。
+
+```bash
+bash installers/vscode.sh    # 打包 integrations/vscode 为 vsix 并安装,重载窗口生效
+```
+
+- 状态栏形如 `⚡70%  📅93%  🤖Fable 5  💰$66.51  🔥$24.46/h  🧠11%`,悬停出明细表,点击立即刷新
+- 每 20s(可配 `aiStatusline.intervalSeconds`,最小 10)执行
+  `ai-statusline --source claude-code-live --format json`,纯本地零 API 调用
+- `≈` 前缀 = 额度缓存过期后的时间估算;开着任一终端 CLI 会话时始终为真实额度
+- 详见 [`integrations/vscode/README.md`](./integrations/vscode/README.md)
+
 ## 目录结构
 
 ```
@@ -136,15 +163,19 @@ ai-statusline/
 ├── lib/common.sh              # 公共函数(ccusage 运行器探测 / 日期 / 取整)
 ├── adapters/
 │   ├── claude-code.sh         # 官方 JSON → model + quota(额度,带时间窗口降级)
+│   ├── claude-code-live.sh    # 无 stdin 实时采集: 重建输入后复用 claude-code + ccusage
 │   ├── ccusage.sh             # ccusage 文本 → usage(成本/燃烧速率/上下文)
 │   └── codex.sh               # ~/.codex 会话 rate_limits → model + quota(5h/周余量)
 ├── renderers/
 │   ├── compact-zh.sh          # 单行中文(与 v0.1.0 输出对齐)
 │   ├── compact-en.sh          # 单行英文
 │   └── json.sh                # 直出标准化 JSON
+├── integrations/
+│   └── vscode/                # VS Code 扩展渲染端(底部状态栏,轮询 claude-code-live)
 ├── installers/
 │   ├── claude-code.sh         # 注入式: 写入 ~/.claude/settings.json
 │   ├── codex-tmux.sh          # 外部式: 幂等写入 ~/.tmux.conf 的 status-right(支持 --remove)
+│   ├── vscode.sh              # 外部式: 打包 integrations/vscode 为 vsix 并安装
 │   └── uninstall.sh           # 移除 Claude Code 的 statusLine
 └── README.md / SKILL.md / LICENSE
 ```
@@ -155,14 +186,15 @@ ai-statusline/
 | --- | --- | --- |
 | macOS | 是 | 用了 BSD `date -j -r`;Linux 需改 GNU `date -d @epoch` |
 | `jq` | 是 | 解析官方 JSON / 构造标准化 JSON |
-| `bunx` 或 `npx` | 二选一 | 运行 `ccusage`;优先 bunx,没装 bun 自动回退 npx;都没有则成本字段为空 |
+| `ccusage` / `bunx` / `npx` | 三选一 | 优先全局 `ccusage`(最快,`npm i -g ccusage`),其次 bunx,再回退 npx;都没有则成本字段为空 |
 | Claude Code Pro/Max | 推荐 | 官方才下发 `rate_limits`;否则额度回退为"时间窗口剩余比例"估算 |
 
 ## 路线图
 
 - `v0.1.0` — Claude Code 专用版冻结点(旧仓库)
 - `v0.2.0` — **ai-statusline MVP**:三层框架,Claude Code 等价迁移
-- `v0.3.0` — **Codex adapter**(当前):5h / 周额度 + 模型;成本待 token 稳定后再加
+- `v0.3.0` — **Codex adapter**:5h / 周额度 + 模型;成本待 token 稳定后再加
+- `v0.3.1` — **claude-code-live 无 stdin 采集 + VS Code 扩展渲染端**(当前)
 - `v0.4.0` — Codex 成本 / 上下文;OpenAI API 成本(`--source openai-api`)
 - `v1.0.0` — 插件机制 + 多平台文档稳定
 

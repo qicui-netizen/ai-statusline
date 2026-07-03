@@ -48,8 +48,8 @@ if [[ -n "$five_used" && "$five_used" != "null" ]]; then
   short_remaining=$(awk -v u="$five_used" 'BEGIN{printf "%.0f", 100 - u}')
   short_reset=$(aisl_fmt_reset_short "$five_reset_epoch")
 else
-  # 回退：当前 5h 活动段的"时间剩余比例"
-  block_json=$(aisl_ccusage blocks --active --json 2>/dev/null)
+  # 回退：当前 5h 活动段的"时间剩余比例"(blocks 扫描重,走 memoize 缓存)
+  block_json=$(aisl_ccusage_blocks_cached)
   if [[ -n "$block_json" ]]; then
     endIso=$(printf '%s' "$block_json"   | jq -r '.blocks[0].endTime   // empty' 2>/dev/null)
     startIso=$(printf '%s' "$block_json" | jq -r '.blocks[0].startTime // empty' 2>/dev/null)

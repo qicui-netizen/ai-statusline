@@ -1,0 +1,53 @@
+{
+  "name": "ai-statusline",
+  "displayName": "AI Statusline",
+  "description": "在 VS Code 底部状态栏显示 Claude Code 额度/成本/上下文(ai-statusline 聚合器的 VS Code 渲染端,面板/终端会话通吃)",
+  "version": "0.1.1",
+  "publisher": "qicui",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/qicui-netizen/ai-statusline"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "aiStatusline.refresh",
+        "title": "AI Statusline: 立即刷新"
+      }
+    ],
+    "configuration": {
+      "title": "AI Statusline",
+      "properties": {
+        "aiStatusline.binPath": {
+          "type": "string",
+          "default": "~/.claude/skills/ai-statusline/bin/ai-statusline",
+          "scope": "machine",
+          "description": "ai-statusline 可执行文件路径(machine 级:防止工作区 settings 指向恶意脚本被自动执行)"
+        },
+        "aiStatusline.source": {
+          "type": "string",
+          "default": "claude-code-live",
+          "scope": "machine",
+          "description": "采集来源(传给 --source;claude-code-live 为无 stdin 实时采集)"
+        },
+        "aiStatusline.intervalSeconds": {
+          "type": "number",
+          "default": 20,
+          "minimum": 10,
+          "description": "刷新间隔(秒),最小 10"
+        }
+      }
+    }
+  }
+}

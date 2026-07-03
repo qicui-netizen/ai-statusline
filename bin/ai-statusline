@@ -43,10 +43,19 @@ run_adapter() {  # $1=adapter 名;  stdin=原始输入（按需）
   bash "$a" ${passthru[@]+"${passthru[@]}"}   # 兼容 bash 3.2 空数组 + set -u
 }
 
-# stdin 按需懒读：只有需要它的来源才读，避免无管道来源（如 codex）阻塞
+# stdin 按需懒读：只有需要它的来源才读，避免无管道来源（如 codex）阻塞。
+# 官方输入顺手缓存给 claude-code-live 等无 stdin 来源:mktemp+mv 原子写
+# (避免轮询端读到半截文件),mktemp 默认 600 权限(内容含会话/费用信息)
 read_stdin() {
-  local input; input=$(cat)
-  [[ -n "$input" ]] && printf '%s' "$input" >| /tmp/ai-statusline-input.json 2>/dev/null
+  local input cache tmp
+  input=$(cat)
+  if [[ -n "$input" ]]; then
+    cache="${AISL_LIVE_CACHE:-/tmp/ai-statusline-input.json}"
+    if tmp=$(mktemp "${cache}.XXXXXX" 2>/dev/null); then
+      { printf '%s' "$input" > "$tmp" && mv -f "$tmp" "$cache"; } 2>/dev/null \
+        || rm -f "$tmp" 2>/dev/null
+    fi
+  fi
   printf '%s' "$input"
 }
 
@@ -60,6 +69,12 @@ case "$source" in
   codex)
     # Codex 自行读取 ~/.codex 会话文件，不读 stdin（成本暂未接，usage 留空）
     quota_json=$(run_adapter codex </dev/null)
+    usage_json='{}'
+    ;;
+  claude-code-live)
+    # 无 stdin:VS Code 扩展面板等 SDK 会话不触发 statusLine,
+    # 由 adapter 自行重建输入并内部复用 claude-code + ccusage(见 adapters/claude-code-live.sh)
+    quota_json=$(run_adapter claude-code-live </dev/null)
     usage_json='{}'
     ;;
   *)

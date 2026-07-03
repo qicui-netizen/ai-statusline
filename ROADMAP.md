@@ -20,6 +20,19 @@ AI Statusline is being migrated from the Claude Code specific `claude-code-statu
 - Add a Codex source for stable local information such as model, workspace, branch, and session state.
 - Add token, cost, or quota fields only when a stable source is available.
 
+## v0.3.1 - Live Adapter & VS Code Renderer
+
+- Add a stdin-free `claude-code-live` source for external consumers (the Claude Code
+  VS Code extension panel never invokes statusLine, confirmed against extension 2.1.198
+  and upstream issues anthropics/claude-code#63135 / #68811 / #70497).
+- Rebuild the statusline input from the terminal-session cache
+  (`/tmp/ai-statusline-input.json`, freshness- and reset-window-guarded) plus the
+  newest transcript under `~/.claude/projects`, then reuse the existing
+  `claude-code` and `ccusage` adapters unchanged.
+- Ship a zero-dependency VS Code companion extension (`integrations/vscode/`)
+  rendering to the native status bar, with `installers/vscode.sh`.
+- Prefer a globally installed `ccusage` binary over bunx/npx for speed.
+
 ## v0.4 - OpenAI API / ChatGPT Usage
 
 - Add an OpenAI API usage source for daily and monthly cost summaries where available.
