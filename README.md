@@ -1,12 +1,50 @@
 # ai-statusline
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
+![Platform](https://img.shields.io/badge/platform-macOS-blue)
+![Shell](https://img.shields.io/badge/shell-bash-lightgrey)
+
 跨 AI 编程工具与大模型服务的**状态栏聚合器**:把模型、上下文、额度、费用、燃烧速率、会话信息统一压缩成一行可读状态栏。
+
+*Universal AI statusline aggregator — one line showing model / context window / quota / cost / burn rate across Claude Code, Codex, and more.*
 
 由 [`claude-code-statusline`](https://github.com/qicui-netizen/claude-code-statusline)（Claude Code 中文状态栏，已冻结为 `v0.1.0`）演进而来,抽象成「**采集层 Adapter → 标准化数据层 → 渲染层 Renderer**」三层小框架。Claude Code 是第一个 adapter,后续逐步加 Codex / OpenAI API 等。
 
 ```
 ⚡ 5h剩96% →14:40 | 📅 周剩98% →6/25 20:00 | 🤖 Opus 4.8 | 💰 本次 $2.61 / 今日 $11.18 / 当前段 $5.94 | 🔥 $1.52/小时 | 🧠 74,455 (7%)
 ```
+
+## 快速安装
+
+一行命令,默认装 **Claude Code 状态栏**(代码克隆到 `~/.claude/skills/ai-statusline`,重复运行=更新):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/qicui-netizen/ai-statusline/main/install.sh | bash
+```
+
+其它安装目标:
+
+```bash
+# VS Code 底部状态栏(Claude Code 扩展面板也能看到额度)
+curl -fsSL https://raw.githubusercontent.com/qicui-netizen/ai-statusline/main/install.sh | bash -s -- --target vscode
+
+# Codex 额度(写入 tmux status-right)
+curl -fsSL https://raw.githubusercontent.com/qicui-netizen/ai-statusline/main/install.sh | bash -s -- --target codex-tmux
+
+# 附加参数原样透传给对应安装器,如英文渲染:
+curl -fsSL https://raw.githubusercontent.com/qicui-netizen/ai-statusline/main/install.sh | bash -s -- --format compact-en
+```
+
+不喜欢 `curl | bash` 就手动装,效果完全一样:
+
+```bash
+git clone https://github.com/qicui-netizen/ai-statusline.git ~/.claude/skills/ai-statusline
+bash ~/.claude/skills/ai-statusline/installers/claude-code.sh   # 或 vscode.sh / codex-tmux.sh
+```
+
+卸载:Claude Code `bash installers/uninstall.sh` · tmux `bash installers/codex-tmux.sh --remove` · VS Code `code --uninstall-extension qicui.ai-statusline`。
+
+> 依赖:macOS + `jq`(`brew install jq`);成本/上下文字段需要 [ccusage](https://github.com/ryoppippi/ccusage)(`npm i -g ccusage`,没装则这些字段留空,其余照常)。详见[依赖](#依赖)。
 
 ## 设计:三层
 
@@ -197,6 +235,10 @@ ai-statusline/
 - `v0.3.1` — **claude-code-live 无 stdin 采集 + VS Code 扩展渲染端**(当前)
 - `v0.4.0` — Codex 成本 / 上下文;OpenAI API 成本(`--source openai-api`)
 - `v1.0.0` — 插件机制 + 多平台文档稳定
+
+## 反馈与贡献
+
+遇到问题或想支持新的平台/渲染形态,欢迎提 [Issue](https://github.com/qicui-netizen/ai-statusline/issues) 或 PR。三层架构让扩展很轻:加一个平台 = 写一个 `adapters/<source>.sh`,加一种显示 = 写一个 `renderers/<format>.sh`,互不影响。
 
 ## License
 
