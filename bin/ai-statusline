@@ -7,7 +7,7 @@
 #   <statusline-json> | ai-statusline --source claude-code --format compact-zh
 #
 # 参数:
-#   --source <name>   采集来源: claude-code (默认) | ...（后续扩展 codex / openai-api）
+#   --source <name>   采集来源: claude-code (默认) | claude-code-live | codex（后续 openai-api）
 #   --format <name>   渲染格式: compact-zh (默认) | compact-en | json
 #   -h, --help        显示帮助
 #

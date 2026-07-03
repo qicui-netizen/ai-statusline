@@ -14,6 +14,8 @@
 ⚡ 5h剩96% →14:40 | 📅 周剩98% →6/25 20:00 | 🤖 Opus 4.8 | 💰 本次 $2.61 / 今日 $11.18 / 当前段 $5.94 | 🔥 $1.52/小时 | 🧠 74,455 (7%)
 ```
 
+> 图例:⚡ = 5 小时滚动额度窗口 · 📅 = 每周额度 · 「当前段」= ccusage 的 5 小时计费区块 · 🧠 = 上下文占用。哪个字段拿不到就自动省略哪段。
+
 ## 快速安装
 
 一行命令,默认装 **Claude Code 状态栏**(代码克隆到 `~/.claude/skills/ai-statusline`,重复运行=更新):
@@ -42,9 +44,15 @@ git clone https://github.com/qicui-netizen/ai-statusline.git ~/.claude/skills/ai
 bash ~/.claude/skills/ai-statusline/installers/claude-code.sh   # 或 vscode.sh / codex-tmux.sh
 ```
 
+**装好后怎么确认**:重新打开(或新建)一个 Claude Code 会话,底部出现本页开头那样的状态栏即成功;个别字段缺失是正常降级(见[依赖](#依赖))。也可不进 Claude Code 直接自测一行:
+
+```bash
+~/.claude/skills/ai-statusline/bin/ai-statusline --source claude-code-live --format compact-zh </dev/null
+```
+
 卸载:Claude Code `bash installers/uninstall.sh` · tmux `bash installers/codex-tmux.sh --remove` · VS Code `code --uninstall-extension qicui.ai-statusline`。
 
-> 依赖:macOS + `jq`(`brew install jq`);成本/上下文字段需要 [ccusage](https://github.com/ryoppippi/ccusage)(`npm i -g ccusage`,没装则这些字段留空,其余照常)。详见[依赖](#依赖)。
+> 依赖:macOS + `jq`(`brew install jq`);成本/上下文字段需要 [ccusage](https://github.com/ryoppippi/ccusage)(`npm i -g ccusage`,没有 npm 先 `brew install node`;不装则这些字段留空,其余照常)。详见[依赖](#依赖)。
 
 ## 设计:三层
 
@@ -107,13 +115,14 @@ codex:            ⚡ 5h剩41% | 📅 周剩91% | 🤖 gpt-5.5      (额度版�
 > **claude-code-live 来源**为无 stdin 场景设计——VS Code 扩展面板等 SDK 会话不会触发
 > statusLine 钩子,拿不到官方 JSON。它自行重建输入:额度读终端会话写下的
 > `/tmp/ai-statusline-input.json` 缓存(超龄/窗口已重置则按时间估算降级;缓存超过
-> `AISL_LIVE_FRESH_AGE`(默认 120s)时输出附 `quota.stale_seconds`,渲染端加 ≈ 标记),
+> `AISL_LIVE_FRESH_AGE`(默认 120s)时输出附 `quota.stale_seconds`,VS Code 扩展渲染端据此
+> 加 ≈ 标记、内置 compact-* 渲染器暂不显示),
 > 会话定位按 `~/.claude/projects` 最新 transcript,成本/上下文由 ccusage 本地计算,然后
 > 内部复用 `claude-code` + `ccusage` 两个 adapter。缓存与当前会话一致时输出与终端状态栏
 > 逐字节相同。时间估算用到的 `ccusage blocks` 全量扫描较重,结果按区块端点 memoize
 > (`AISL_BLOCKS_CACHE` / `AISL_BLOCKS_CACHE_TTL`,默认 600s),轮询命中仅 ~16ms。
 
-> **Codex 来源**无需 stdin，适配器自行读取 `~/.codex/sessions/**/*.jsonl` 里最近一次
+> **Codex 来源**无需 stdin，适配器自行读取 `~/.codex/sessions/**/rollout-*.jsonl`（最近若干个会话文件）里最近一次
 > `token_count` 事件的 `rate_limits` 快照（`primary`=5h、`secondary`=周）。快照是上次
 > API 调用时的点照；若 `resets_at` 已过期，会判定窗口已重置 → 余量按 100% 并把重置时间滚到下一边界。
 
@@ -197,6 +206,7 @@ bash installers/vscode.sh    # 打包 integrations/vscode 为 vsix 并安装,重
 
 ```
 ai-statusline/
+├── install.sh                 # 一键安装入口(curl | bash,克隆/更新后调对应 installer)
 ├── bin/ai-statusline          # 调度: 解析参数 → 跑 adapter 合并 JSON → 交给 renderer
 ├── lib/common.sh              # 公共函数(ccusage 运行器探测 / 日期 / 取整)
 ├── adapters/
@@ -215,7 +225,7 @@ ai-statusline/
 │   ├── codex-tmux.sh          # 外部式: 幂等写入 ~/.tmux.conf 的 status-right(支持 --remove)
 │   ├── vscode.sh              # 外部式: 打包 integrations/vscode 为 vsix 并安装
 │   └── uninstall.sh           # 移除 Claude Code 的 statusLine
-└── README.md / SKILL.md / LICENSE
+└── README.md / SKILL.md / ROADMAP.md / LICENSE
 ```
 
 ## 依赖
@@ -223,9 +233,10 @@ ai-statusline/
 | 依赖 | 必需 | 说明 |
 | --- | --- | --- |
 | macOS | 是 | 用了 BSD `date -j -r`;Linux 需改 GNU `date -d @epoch` |
+| Claude Code | claude-code / vscode 目标需要 | 状态栏注入依赖官方 `statusLine` 钩子;codex 目标不需要 |
 | `jq` | 是 | 解析官方 JSON / 构造标准化 JSON |
 | `ccusage` / `bunx` / `npx` | 三选一 | 优先全局 `ccusage`(最快,`npm i -g ccusage`),其次 bunx,再回退 npx;都没有则成本字段为空 |
-| Claude Code Pro/Max | 推荐 | 官方才下发 `rate_limits`;否则额度回退为"时间窗口剩余比例"估算 |
+| Claude Code Pro/Max | 推荐 | 官方才下发 `rate_limits`(随 statusLine JSON 一起下发的额度快照);否则额度回退为"时间窗口剩余比例"估算 |
 
 ## 路线图
 
